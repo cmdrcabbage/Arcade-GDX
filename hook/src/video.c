@@ -28,6 +28,16 @@ int iat_hook_quiet(HMODULE mod, const char *dll, const char *func, void *repl, v
 #define GAME_W 1360
 #define GAME_H 768
 
+static UINT render_width(void) {
+    int w = cfg_int("Video", "ResolutionWidth", GAME_W);
+    return (w >= 640 && w <= 8192) ? (UINT)w : GAME_W;
+}
+
+static UINT render_height(void) {
+    int h = cfg_int("Video", "ResolutionHeight", GAME_H);
+    return (h >= 480 && h <= 8192) ? (UINT)h : GAME_H;
+}
+
 static HRESULT (WINAPI *o_Direct3DCreate9Ex)(UINT, IDirect3D9Ex **);
 
 typedef UINT (WINAPI *ModeCount_t)(IDirect3D9Ex *, UINT, D3DFORMAT);
@@ -364,7 +374,7 @@ typedef HRESULT (WINAPI *ResizeBuffers_t)(void *, UINT, UINT, UINT, DXGI_FORMAT,
 static ResizeBuffers_t o_ResizeBuffers;
 static HRESULT WINAPI h_ResizeBuffers(void *sc, UINT n, UINT w, UINT h, DXGI_FORMAT f, UINT fl) {
     if (!g_borderless) return o_ResizeBuffers(sc, n, w, h, f, fl);
-    return o_ResizeBuffers(sc, n, GAME_W, GAME_H, f, fl);
+    return o_ResizeBuffers(sc, n, render_width(), render_height(), f, fl);
 }
 static void hook_swapchain(void *sc) {
     void **vt = *(void ***)sc;
@@ -388,6 +398,8 @@ static void sc_windowed(DXGI_SWAP_CHAIN_DESC *d) {
                           d->BufferDesc.Width, d->BufferDesc.Height);
     }
     d->Windowed = TRUE;
+    d->BufferDesc.Width = render_width();
+    d->BufferDesc.Height = render_height();
     d->BufferDesc.RefreshRate.Numerator = 0; d->BufferDesc.RefreshRate.Denominator = 0;
     if (d->OutputWindow) game_wnd = d->OutputWindow;
 }
